@@ -27,8 +27,8 @@ inductive BigStep : Stmt × State → State → Prop where
     : BigStep (Stmt.ifThenElse B S T, s) t
   | if_false (B S T s t) (hcond : ¬ B s) (hbody : BigStep (T, s) t)
     : BigStep (Stmt.ifThenElse B S T, s) t
-  | while_true (B S T s t u) (hcond : B s) (hbody : BigStep (S, s) t)
-    (hrest : BigStep (Stmt.whileDo B T, t) u)
+  | while_true (B S s t u) (hcond : B s) (hbody : BigStep (S, s) t)
+    (hrest : BigStep (Stmt.whileDo B S, t) u)
     : BigStep (Stmt.whileDo B S, s) u
   | while_false (B S s) (hcond : ¬ B s) : BigStep (Stmt.whileDo B S, s) s
 
@@ -40,3 +40,34 @@ partial def eval : Stmt → State → State
   | S; T, s => (eval T (eval S s))
   | Stmt.ifThenElse b S T, s => if b s then eval S s else eval T s
   | Stmt.whileDo b S, s => if b s then eval (Stmt.whileDo b S) (eval S s) else s
+
+theorem sillyLoop_from_1_BigStep :
+  -- in the State everything is 0 at first
+  (sillyLoop, (fun _ ↦ 0)["x" ↦ 1]) ⟹ (fun _ ↦ 0)
+  :=
+by
+  rw [sillyLoop]
+  apply BigStep.while_true
+  · simp
+  · apply BigStep.seq
+    · apply BigStep.skip
+    · apply BigStep.assign
+  · simp
+    apply BigStep.while_false
+    simp
+
+theorem BigStep_deterministic {Ss l r} (hl : Ss ⟹ l) (hr : Ss ⟹ r) :
+  l = r :=
+by
+  induction hl generalizing r with
+  | skip s => cases hr with
+    | skip _ => simp
+  | assign x a s => cases hr with
+    | assign _ _ _ => simp
+  | seq S T s t u hS hT ihS ihT =>
+    cases hr with
+    | seq _ _ _ t' _ hS' hT' =>
+      apply ihT
+      rw [← ihS hS'] at hT'
+      assumption
+  |
