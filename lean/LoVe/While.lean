@@ -69,5 +69,27 @@ by
     | seq _ _ _ t' _ hS' hT' =>
       apply ihT
       rw [← ihS hS'] at hT'
-      assumption
-  |
+      exact hT'
+  | if_true B S T s t hcond hbody ihbody =>
+    cases hr with
+    | if_true _ _ _ _ _ hcond' hbody' => apply ihbody hbody'
+    | if_false _ _ _ _ _ hcond' _ =>
+      -- notice there are two ways to solve contradictions other than aesop:
+      exfalso
+      exact hcond' hcond
+  | if_false B S T s t hcond hbody ihbody =>
+    cases hr with
+    | if_true _ _ _ _ _ hcond' hbody' =>
+      exact False.elim (hcond hcond')
+    | if_false _ _ _ _ _ hcond' hbody' => apply ihbody hbody'
+  | while_true B S s t u hcond hbody hrest ihbody ihrest =>
+    cases hr with
+    | while_true _ _ _ t' _ _ hbody' hrest' =>
+      apply ihbody at hbody'
+      rw [← hbody'] at hrest'
+      apply ihrest hrest'
+    | while_false _ _ _ _ => aesop
+  | while_false B S s t =>
+    cases hr with
+    | while_true _ _ _ _ _ _ => aesop
+    | while_false _ _ _ _ => rfl
