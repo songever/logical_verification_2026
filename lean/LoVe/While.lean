@@ -93,3 +93,72 @@ by
     cases hr with
     | while_true _ _ _ _ _ _ => aesop
     | while_false _ _ _ _ => rfl
+
+@[simp] theorem BigStep_skip_Iff {s t} :
+  (Stmt.skip, s) ⟹ t ↔ t = s := by
+  apply Iff.intro
+  · intro h; apply BigStep_deterministic h (BigStep.skip s)
+  · intro h; simp [h, BigStep.skip s]
+
+@[simp] theorem BigStep_assign_Iff {x a s t} :
+  (Stmt.assign x a, s) ⟹ t ↔ t = s[x ↦ a s] := by
+  apply Iff.intro
+  · intro h; apply BigStep_deterministic h (BigStep.assign x a s)
+  · intro h; simp [h, BigStep.assign x a s]
+
+@[simp] theorem BigStep_seq_Iff {S T s u} :
+  (Stmt.seq S T, s) ⟹ u ↔ (∃t, (S, s) ⟹ t ∧ (T, t) ⟹ u) := by
+  apply Iff.intro
+  · intro h
+    cases h with
+    | seq _ _  _ t _ hS hT =>
+    apply Exists.intro t
+    simp [*]
+  · intro h
+    cases h with
+    | intro t h =>
+      apply BigStep.seq _ _ _ _ _ (And.left h) (And.right h)
+
+@[simp] theorem BigStep_if_Iff {B S T s t} :
+  (Stmt.ifThenElse B S T, s) ⟹ t ↔ (B s ∧ (S, s) ⟹ t) ∨ (¬ B s ∧ (T, s) ⟹ t)
+  := by
+  apply Iff.intro
+  · intro h
+    cases h with
+    | if_true _ _ _ _ _ hcond hbody =>
+      apply Or.inl
+      exact And.intro hcond hbody
+    | if_false _ _ _ _ _ hcond hbody =>
+      apply Or.inr
+      exact And.intro hcond hbody
+  · intro h
+    cases h with
+    | inl h => apply BigStep.if_true _ _ _ _ _  (And.left h) (And.right h)
+    | inr h => apply BigStep.if_false _ _ _ _ _  (And.left h) (And.right h)
+
+@[simp] theorem BigStep_while_true_Iff {B S s u}  (hcond : B s) :
+  (Stmt.whileDo B S, s) ⟹ u ↔ (∃t, (S, s) ⟹ t ∧ (Stmt.whileDo B S, t) ⟹ u)
+  := by
+  apply Iff.intro
+  · intro h
+    cases h with
+    | while_false _ _ _ false => aesop
+    | while_true _ _ _ t _ true hbody hrest =>
+      exact Exists.intro t (And.intro hbody hrest)
+  · intro h
+    cases h with
+    | intro t h =>
+      exact BigStep.while_true _ _ _ _ _ hcond (And.left h) (And.right h)
+
+@[simp] theorem BigStep_while_false_Iff {B S s u} (hcond : ¬ B s) :
+  (Stmt.whileDo B S, s) ⟹ u ↔ (s = u)
+  := by
+  apply Iff.intro
+  · intro h
+    cases h with
+    | while_false _ _ _ false => aesop
+    | while_true _ _ _ t _ true hbody hrest => aesop
+  · intro h
+    rw [← h]
+    apply BigStep.while_false
+    exact hcond
